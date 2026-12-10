@@ -3,6 +3,12 @@ import { VacancyData } from '../types';
 import { cleanText, normalizeWorkplace } from '../helpers';
 import { createDocument } from '../dom';
 
+const LINKEDIN_JOB_ID_PATTERNS: RegExp[] = [
+  /\/jobs\/view\/(?:[^/?#]*?-)?(\d{6,})(?=[/?#]|$)/i,
+  /[?&]currentJobId=(\d{6,})/i,
+  /jobPosting:(\d{6,})/i,
+];
+
 export class LinkedInParser extends BaseParser {
   name = "linkedin";
   source = "LinkedIn";
@@ -14,9 +20,16 @@ export class LinkedInParser extends BaseParser {
     return url.toLowerCase().includes('linkedin.com/jobs');
   }
 
+  /**
+   * The posting id, wherever the URL carries it: /jobs/view/<id>, /jobs/view/<slug>-<id> (the slug may be
+   * percent-encoded, e.g. d%C3%A9veloppeur-...), any country subdomain, ?currentJobId=<id> or jobPosting:<id>.
+   */
   extractJobId(url: string): string | null {
-    const match = url.match(/view\/(\d+)/) || url.match(/currentJobId=(\d+)/) || url.match(/jobPosting:(\d+)/);
-    return match ? match[1] : null;
+    for (const pattern of LINKEDIN_JOB_ID_PATTERNS) {
+      const match = url.match(pattern);
+      if (match) return match[1];
+    }
+    return null;
   }
 
   normalizeUrl(url: string, html?: string): string {
