@@ -42,7 +42,8 @@
     "build": "tsup",
     "prepare": "tsup",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "fixture": "node scripts/anonymize-fixture.mjs"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
