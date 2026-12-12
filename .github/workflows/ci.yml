@@ -24,4 +24,4 @@ jobs:
       - run: npm run build
       - name: Tag matches package.json version
         if: startsWith(github.ref, 'refs/tags/v')
-        run: test "v$(node -p 'require(\"./package.json\").version')" = "$GITHUB_REF_NAME"
+        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
