@@ -58,8 +58,10 @@ export class GlassdoorParser extends BaseParser {
       if (jld.jobLocation?.address) {
         const addr = jld.jobLocation.address;
         city = addr.addressLocality;
-        if (addr.addressCountry) {
-          country = normalizeCountry(String(addr.addressCountry));
+        // schema.org allows a Country object as well as its name
+        const countryName = typeof addr.addressCountry === 'object' ? addr.addressCountry?.name : addr.addressCountry;
+        if (countryName) {
+          country = normalizeCountry(String(countryName));
         }
         location = [city, addr.addressRegion, country].filter(Boolean).join(", ");
       }
