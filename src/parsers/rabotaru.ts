@@ -61,7 +61,7 @@ export class RabotaRuParser extends BaseParser {
       city = location;
     }
 
-    const descEl = doc.querySelector('.vacancy-description');
+    const descEl = doc.querySelector('.vacancy-description') || doc.querySelector('.vacancy-card__description');
     if (descEl) description = cleanText(descEl);
 
     const salaryEl = doc.querySelector('.vacancy-salary__text') || doc.querySelector('.vacancy-page__salary');

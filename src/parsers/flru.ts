@@ -49,7 +49,7 @@ export class FLRuParser extends BaseParser {
     const h1 = doc.querySelector("h1");
     if (h1) title = h1.textContent?.trim();
 
-    const descEl = doc.querySelector('.b-layout__txt_lineheight_1');
+    const descEl = doc.querySelector('.fl-project-content__description-text') || doc.querySelector('.b-layout__txt_lineheight_1');
     if (descEl) description = cleanText(descEl);
 
     const salaryEl = doc.querySelector('.b-layout__title span.b-layout__txt');

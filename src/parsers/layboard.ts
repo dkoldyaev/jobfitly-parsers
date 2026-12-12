@@ -50,8 +50,9 @@ export class LayboardParser extends BaseParser {
     let description: string | undefined;
     let is_closed = false;
 
+    // The heading is "<title> - <city><br>Зарплата … - <company>": the title is its first line
     const h1 = doc.querySelector("h1");
-    if (h1) title = h1.textContent?.trim();
+    if (h1) title = createDocument(h1.innerHTML.split(/<br\s*\/?>/i)[0]).body.textContent?.trim();
 
     const els = doc.querySelectorAll('.info-list li');
     els.forEach(el => {
@@ -71,7 +72,7 @@ export class LayboardParser extends BaseParser {
       location = [city, country].filter(Boolean).join(", ");
     }
 
-    const descEl = doc.querySelector('.description-content') || doc.querySelector('.job-description');
+    const descEl = doc.querySelector('.jarticle__descrip') || doc.querySelector('.description-content') || doc.querySelector('.job-description');
     if (descEl) description = cleanText(descEl);
 
     const workplace_type = normalizeWorkplace(title || "") || normalizeWorkplace(location || "") || normalizeWorkplace(description || "");
