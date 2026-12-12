@@ -1,0 +1,62 @@
+{
+  "name": "@jobfitly/parsers",
+  "version": "1.0.0",
+  "description": "Job posting parsers: turn the HTML of a vacancy page (LinkedIn, Indeed, Glassdoor, hh-style boards and more) into structured data. Runs in Node.js and in the browser.",
+  "license": "MIT",
+  "author": "dkoldyaev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dkoldyaev/jobfitly-parsers.git"
+  },
+  "keywords": [
+    "job",
+    "vacancy",
+    "parser",
+    "scraper",
+    "linkedin",
+    "indeed",
+    "glassdoor"
+  ],
+  "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "node": "./dist/index.js",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "./dist/index.js",
+    "./dist/index.mjs"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsup",
+    "prepare": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "isomorphic-dompurify": "^3.19.0",
+    "jsdom": "^29.1.1"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "tsup": "^8.0.2",
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.0"
+  },
+  "overrides": {
+    "esbuild": "^0.28.2"
+  }
+}
