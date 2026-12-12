@@ -1,6 +1,6 @@
 import { BaseParser } from '../BaseParser';
 import { VacancyData } from '../types';
-import { cleanText, normalizeWorkplace, parseSalaryString, extractCanonicalUrl, cleanUrlParams } from '../helpers';
+import { cleanText, normalizeWorkplace, extractCanonicalUrl, cleanUrlParams } from '../helpers';
 import { createDocument } from '../dom';
 
 export class UpworkParser extends BaseParser {
@@ -52,23 +52,25 @@ export class UpworkParser extends BaseParser {
     const h1 = doc.querySelector("h1");
     if (!title && h1) title = h1.textContent?.trim();
 
-    const descEl = doc.querySelector('.job-description') || doc.querySelector('[data-test="JobDescription"]');
+    const descEl = doc.querySelector('.job-description') || doc.querySelector('[data-test="JobDescription"]') || doc.querySelector('[data-test="Description"]');
     if (descEl) description = cleanText(descEl);
 
-    // Try to extract budget or hourly rate
-    const budgetEls = Array.from(doc.querySelectorAll('strong, [data-test="budget"], [data-test="hourly-rate"]'));
-    for (const el of budgetEls) {
-      const text = el.textContent || "";
-      if (text.includes('$')) {
-        const parsed = parseSalaryString(text);
-        if (parsed.salary_min) {
-          salary_min = parsed.salary_min;
-          salary_max = parsed.salary_max;
-          salary_currency = parsed.salary_currency || "USD";
-          salary_period = parsed.salary_period;
-          break;
-        }
-      }
+    // The budget is the job feature whose caption says "Hourly" or "Fixed-price"; the client's stats
+    // ("$294K total spent") carry dollar amounts too and must not be read as pay
+    for (const caption of Array.from(doc.querySelectorAll('li .description'))) {
+      const kind = (caption.textContent || "").trim().toLowerCase();
+      const hourly = kind === 'hourly';
+      if (!hourly && !/^fixed[- ]price$/.test(kind)) continue;
+      // "More than 30 hrs/week" shares the "Hourly" caption: only amounts of money count
+      const amounts = Array.from(caption.closest('li')!.querySelectorAll('strong'))
+        .map(el => (el.textContent || "").match(/\$\s*([\d,]+(?:\.\d+)?)/))
+        .filter((match): match is RegExpMatchArray => match !== null)
+        .map(match => parseFloat(match[1].replace(/,/g, '')));
+      if (!amounts.length) continue;
+      salary_min = Math.min(...amounts);
+      salary_max = Math.max(...amounts);
+      salary_period = hourly ? 'hour' : undefined;
+      break;
     }
 
     const text = doc.body.textContent?.toLowerCase() || "";
