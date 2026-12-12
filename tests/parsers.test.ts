@@ -3,51 +3,86 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { registry } from '../src';
 
-// One fixture per case: large saved pages must not share a single 5s budget.
-const examplesDir = process.env.PARSER_FIXTURES_DIR || path.join(__dirname, '..', 'examples');
-const files = fs.existsSync(examplesDir) ? fs.readdirSync(examplesDir).filter(f => f.endsWith('.html')) : [];
+// Saved vacancy pages, anonymized with scripts/anonymize-fixture.mjs. The whole parse result of each page is
+// pinned in tests/fixtures/expected: a parser change shows up as a diff there (update with `npm test -- -u`).
+const fixturesDir = path.join(__dirname, 'fixtures');
+const files = fs.readdirSync(fixturesDir).filter(f => f.endsWith('.html')).sort();
 const sources = [
-  { prefix: 'glassdoor', source: 'Glassdoor', url: 'https://www.glassdoor.com/job-listing/job.htm?jl=1009581177659' },
-  { prefix: 'geekjob', source: 'GeekJob', url: 'https://geekjob.ru/vacancy/691aef77ce60ad56c3046275' },
-  { prefix: 'layboard', source: 'Layboard', url: 'https://layboard.com/vakansiya/2392607/job' },
-  { prefix: 'career.habr', source: 'Habr Career', url: 'https://career.habr.com/vacancies/1000168669' },
-  { prefix: 'avito', source: 'Avito', url: 'https://www.avito.ru/moskva/vakansii/job_8086146184' },
-  { prefix: 'rabota.ru', source: 'Rabota.ru', url: 'https://www.rabota.ru/vacancy/54211993/' },
-  { prefix: 'fl.ru', source: 'FL.ru', url: 'https://www.fl.ru/projects/5523901/job.html' },
-  { prefix: 'linkedin', source: 'LinkedIn', url: 'https://www.linkedin.com/jobs/view/4460516197/' },
-  { prefix: 'upwork', source: 'Upwork', url: 'https://www.upwork.com/jobs/~022104418223352040840/' },
-  { prefix: 'superjob', source: 'SuperJob', url: 'https://superjob.ru/vakansii/job-52236624.html' },
-  { prefix: 'indeed', source: 'Indeed', url: 'https://de.indeed.com/viewjob?jk=baeede3fdb6f9f89' },
+  { prefix: 'glassdoor-', source: 'Glassdoor', url: 'https://www.glassdoor.com/job-listing/job.htm?jl=1009581177659' },
+  { prefix: 'geekjob-', source: 'GeekJob', url: 'https://geekjob.ru/vacancy/691aef77ce60ad56c3046275' },
+  { prefix: 'layboard-', source: 'Layboard', url: 'https://layboard.com/vakansiya/2392607/job' },
+  { prefix: 'habr-', source: 'Habr Career', url: 'https://career.habr.com/vacancies/1000168669' },
+  { prefix: 'avito-', source: 'Avito', url: 'https://www.avito.ru/moskva/vakansii/job_8086146184' },
+  { prefix: 'rabotaru-', source: 'Rabota.ru', url: 'https://www.rabota.ru/vacancy/54211993/' },
+  { prefix: 'flru-', source: 'FL.ru', url: 'https://www.fl.ru/projects/5523901/job.html' },
+  { prefix: 'upwork-', source: 'Upwork', url: 'https://www.upwork.com/jobs/~022104418223352040840/' },
+  { prefix: 'superjob-', source: 'SuperJob', url: 'https://superjob.ru/vakansii/job-52236624.html' },
+  { prefix: 'indeed-', source: 'Indeed', url: 'https://de.indeed.com/viewjob?jk=baeede3fdb6f9f89' },
 ];
 
+// Pages a parser reads only partly, with the reason; the test flips when a parser learns them
+const knownGaps: Record<string, string> = {
+  'avito-2.html': 'Avito shift work layout: hashed class names and no data-marker around the description',
+};
+
+const parseFixture = (file: string, url: string) => registry.parse(url, fs.readFileSync(path.join(fixturesDir, file), 'utf8'));
+
 describe('Saved HTML parser contracts', () => {
+  it('every fixture belongs to a known source', () => {
+    expect(files.filter(f => !sources.some(s => f.startsWith(s.prefix)))).toEqual([]);
+  });
+
   for (const { prefix, source, url } of sources) {
     const fixtures = files.filter(file => file.startsWith(prefix));
-    if (!fixtures.length && source === 'LinkedIn') {
-      it('LinkedIn: self-contained HTML contract', async () => {
-        const data = await registry.parse(url, '<html><body><h1 class="top-card-layout__title">Python Engineer</h1><a class="topcard__org-name-link">Test Corp</a><div class="description__text">Build Python services</div></body></html>');
-        expect(data.source).toBe('LinkedIn');
-        expect(data.title).toBe('Python Engineer');
-      });
-    } else if (!fixtures.length) {
-      it.skip(`${source}: optional saved HTML fixtures unavailable`, () => {});
-    }
+    it(`${source}: has saved pages`, () => {
+      expect(fixtures.length).toBeGreaterThan(0);
+    });
     for (const file of fixtures) {
       it(`${source}: ${file}`, async () => {
-        const html = fs.readFileSync(path.join(examplesDir, file), 'utf8');
-        const data = await registry.parse(url, html);
+        const data = await parseFixture(file, url);
         expect(data.source).toBe(source);
         expect(data.title).toBeTruthy();
-        if (file === 'indeed.com.html') {
-          expect(data.company).toBe('n8n');
-          expect(data.salary_min).toBe(72800);
-          expect(data.salary_max).toBe(144400);
-          expect(data.salary_currency).toBe('EUR');
-          expect(data.salary_period).toBe('year');
-        }
+        if (knownGaps[file]) expect(data.description, knownGaps[file]).toBeFalsy();
+        else expect(data.description).toBeTruthy();
+        await expect(JSON.stringify(data, null, 2) + '\n').toMatchFileSnapshot(`fixtures/expected/${file.replace(/\.html$/, '.json')}`);
       }, 30000);
     }
   }
+
+  it('fills what a parser missed from the page\'s JSON-LD JobPosting', async () => {
+    const html = `<html><head><title>Careers</title><script type="application/ld+json">${JSON.stringify({
+      '@type': 'JobPosting', title: 'Backend Engineer', description: '<p>Build <b>APIs</b></p>',
+      hiringOrganization: { '@type': 'Organization', name: 'Acme Robotics' },
+      jobLocation: { '@type': 'Place', address: { addressLocality: 'Berlin', addressCountry: { '@type': 'Country', name: 'Germany' } } },
+      baseSalary: { '@type': 'MonetaryAmount', currency: 'EUR', value: { '@type': 'QuantitativeValue', minValue: 70000, maxValue: 90000, unitText: 'YEAR' } },
+    })}</script></head><body><h1>Backend Engineer</h1></body></html>`;
+    const data = await registry.parse('https://careers.example.com/jobs/42', html);
+    expect(data).toMatchObject({ company: 'Acme Robotics', location: 'Berlin, Germany', city: 'Berlin', country: 'Germany', salary_min: 70000, salary_max: 90000, salary_currency: 'EUR' });
+  });
+
+  it('LinkedIn: self-contained HTML contract', async () => {
+    const data = await registry.parse('https://www.linkedin.com/jobs/view/4460516197/', '<html><body><h1 class="top-card-layout__title">Python Engineer</h1><a class="topcard__org-name-link">Test Corp</a><div class="description__text">Build Python services</div></body></html>');
+    expect(data.source).toBe('LinkedIn');
+    expect(data.title).toBe('Python Engineer');
+    expect(data.company).toBe('Test Corp');
+  });
+
+  it('Indeed: salary from JSON-LD', async () => {
+    const data = await parseFixture('indeed-1.html', 'https://de.indeed.com/viewjob?jk=baeede3fdb6f9f89');
+    expect(data.company).toBe('n8n');
+    expect(data.salary_min).toBe(72800);
+    expect(data.salary_max).toBe(144400);
+    expect(data.salary_currency).toBe('EUR');
+    expect(data.salary_period).toBe('year');
+  });
+
+  it('Upwork: the budget is the hourly range, not the client\'s spending or the weekly hours', async () => {
+    const url = 'https://www.upwork.com/jobs/~022104418223352040840/';
+    expect(await parseFixture('upwork-2.html', url)).toMatchObject({ salary_min: 20, salary_max: 40, salary_period: 'hour' });
+    const noBudget = await parseFixture('upwork-5.html', url);
+    expect(noBudget.salary_min).toBeUndefined();
+  });
+
   it('should normalize URLs properly across parsers', () => {
     const rawLinkedIn = 'https://www.linkedin.com/jobs/search-results/?currentJobId=4460516197&eBP=NON_CHARGEABLE_CHANNEL&refId=hdqrIZIq3pleSxJ6sU0mPQ%3D%3D&trackingId=hAEzi3&keywords=Full+Stack+Engineer&origin=QUALIFICATION_LANDING&geoId=105646813';
     expect(registry.normalizeUrl(rawLinkedIn)).toBe('https://www.linkedin.com/jobs/view/4460516197/');

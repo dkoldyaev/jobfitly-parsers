@@ -1,0 +1,10 @@
+{
+  "url": "https://www.upwork.com/jobs/~022104418223352040840/",
+  "source": "Upwork",
+  "job_id": "022104418223352040840",
+  "title": "Secure Online Benchmarking Tool",
+  "description": "SummaryI have built an HTML benchmarking tool for firms to enter data, receive scores and generate a valuation.\n\nI need you to give me a tool to put the tool online:\n\nBuild a secure online version of the tool, integrated with the my website, initially serving around 30 client companies.\n- Client access: invite each CEO to a company account, automatically save entries and let them return from another device.\n- Existing assessment: retain the full questionnaire, CEO summary, priorities, scenarios and PDF/CSV exports.\n- Administrator access: view and change every company’s answers, adjust valuation multiples, update benchmarks and manage accounts.\n- Review history: preserve completed assessments, record corrections as revisions and support repeat reviews every six months. Keep comparisons consistent when benchmarks change.\n- Account closure: capability to remove client access after an audit. Provide separate controls for retaining assessments and permanently deleting company data (retention policy still to be agreed).\n- Portfolio analysis: let you compare and export results across companies, privately (potential export as XLS).\n- Security: enforce separation between clients, protect administrator access with MFA, encrypt data, maintain backups and commission independent security testing before launch.\n\nPlease write costed proposal:\n\n- platforms\n- itemised quotation\n- timetable\n- include testing, deployment, documentation and ongoing support arrangements.\n\nI should own the code and service accounts.",
+  "workplace_type": "remote",
+  "is_closed": false,
+  "salary_currency": "USD"
+}

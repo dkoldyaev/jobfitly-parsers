@@ -1,0 +1,13 @@
+{
+  "url": "https://www.upwork.com/jobs/~022104418223352040840/",
+  "source": "Upwork",
+  "job_id": "022104418223352040840",
+  "title": "Full-Stack Dev Needed to Rebuild HIPAA-Compliant Medical Software (Secure SDLC + AI-Assisted Dev)",
+  "description": "SummaryWe are seeking an experienced full-stack developer or small development team to help rebuild and modernize an existing medical clinic software platform.\n\nThe platform currently exists but needs to be rebuilt with a modern architecture, strong security practices, and scalable infrastructure.\n\nThe UI design and frontend layout have already been created using AI tools and will be provided to the developer. The interface was designed using DeepSite on HuggingFace with the Kimi-K2.5 model, so the developer will primarily focus on backend development, integration, security, and converting the UI into a fully functional application.\n\nThis is an ongoing long-term project.\n\nProject Goals\n\nRebuild the existing medical clinic platform with:\n\n• Modern SaaS architecture\n• Healthcare-Grade Secure Software Development Lifecycle (Secure SDLC)\n• Scalable backend infrastructure\n• Secure authentication and role-based access control\n• Clean and maintainable codebase\n\nThe final result should be a modern enterprise-ready medical clinic software platform.\n\nDevelopment Workflow\n\nWe plan to use AI-assisted development tools to improve productivity.\n\nTools may include:\n\n• Cursor AI coding environment\n• AI code generation and refactoring\n• AI debugging and documentation tools\n\nThe UI design and page layouts are already generated in DeepSite, which will be provided as the frontend structure.",
+  "workplace_type": "remote",
+  "is_closed": false,
+  "salary_min": 20,
+  "salary_max": 40,
+  "salary_currency": "USD",
+  "salary_period": "hour"
+}

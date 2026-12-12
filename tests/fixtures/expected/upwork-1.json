@@ -1,0 +1,13 @@
+{
+  "url": "https://www.upwork.com/jobs/~022104418223352040840/",
+  "source": "Upwork",
+  "job_id": "022104418223352040840",
+  "title": "Full-Stack Developer Needed to Build a Real Estate Website",
+  "description": "SummaryValerianno is a growing real estate company focused on modern property solutions and digital tools. We already have a website that we use for our business, but it has not been working as well as we would like.\n\nRather than spending more time fixing and modifying the current website, I would prefer to rebuild it properly from scratch. The existing website can still be used as a reference for the general structure, features, and ideas, but I am not looking to simply recreate the same implementation.\n\nFor the new website, I am looking for something modern, fast, responsive, and easy to maintain. The main purpose will be to showcase real estate properties, let users browse and filter listings, view individual property pages, submit inquiries, and interact with us through forms and other conversion-focused features.\n\nI would preferably like to work with someone experienced with React / Next.js, but I am open to discussing the best stack for the project. WordPress or another suitable technology could also be an option if you believe it would be a better fit for this type of website.\n\nI am also open to your input on the architecture and technical approach. I do not have every technical detail figured out yet, so I would appreciate someone who can make practical recommendations rather than just implement a fixed specification.\n\nWhen applying, please include:\n\n- What stack would you recommend for this project and why?\n- How many hours per week can you realistically dedicate?\n- What would be your rough estimate for the full development?\n- What is your hourly rate?\n- Please share 2-3 relevant websites or web applications you have personally developed.\n- How would you approach rebuilding an existing website from scratch?\n- Are there any questions or technical considerations you would raise before starting?\n\nI am looking for someone who can work independently, communicate clearly, and potentially continue helping with the website after the initial development is finished.",
+  "workplace_type": "remote",
+  "is_closed": false,
+  "salary_min": 15,
+  "salary_max": 40,
+  "salary_currency": "USD",
+  "salary_period": "hour"
+}

@@ -57,12 +57,26 @@ npm test
 npm run typecheck
 ```
 
-The tests check each parser against saved pages when you point `PARSER_FIXTURES_DIR` at a folder of
-HTML files named after the source (`linkedin-*.html`, `indeed-*.html`, ...). Saved pages are not part
-of the repository: they can hold personal data of whoever saved them.
+The tests run every parser on saved vacancy pages in `tests/fixtures/` and compare the whole result
+with `tests/fixtures/expected/<page>.json`. A parser change shows up there as a diff: review it, then
+accept it with `npm test -- -u`. Pages a parser reads only partly are listed in `knownGaps` in
+`tests/parsers.test.ts` with the reason.
+
+### Adding a saved page
+
+Pages saved from a browser carry the session of whoever saved them. Anonymize a page before adding it:
+
+```sh
+npm run fixture -- ~/Downloads/page.html tests/fixtures/<source>-<n>.html --redact "Your Name" --redact yourlogin
+```
+
+The script drops scripts (JSON-LD stays), styles, media, tracking attributes, form values and link
+query strings, masks e-mail addresses and phone numbers, clears account widgets that sites mark as
+private, and replaces every `--redact` text. Read the result before committing it: search it for your
+name, login, city and anything else that identifies you.
 
 To add a source, create a parser in `src/parsers/` extending `BaseParser`, register it in
-`src/index.ts`, and add a case to `tests/parsers.test.ts`.
+`src/index.ts`, add its URL to `sources` in `tests/parsers.test.ts` and at least one saved page.
 
 ## Releases
 
