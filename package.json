@@ -1,6 +1,6 @@
 {
   "name": "@jobfitly/parsers",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Job posting parsers: turn the HTML of a vacancy page (LinkedIn, Indeed, Glassdoor, hh-style boards and more) into structured data. Runs in Node.js and in the browser.",
   "license": "MIT",
   "author": "dkoldyaev",
