@@ -40,6 +40,25 @@ const WORKPLACE_SELECTORS = [
 /** A figure with a currency: tells the pay pill from the ones beside it (workplace type, employment type). */
 const CURRENCY = /[$€£₽]|руб|\b(?:usd|eur|gbp|rub|chf|cad|pln)\b/i;
 
+/**
+ * "No longer accepting applications". The full page comes in the language of the vacancy's country
+ * (de.linkedin.com for a job in Berlin, whatever Accept-Language says), so the phrase is known in several.
+ */
+const CLOSED_TEXT = new RegExp([
+  'no longer accepting applications',
+  'job is closed',
+  'заявки больше не принимаются',
+  'при[её]м заявок (?:закрыт|заверш[её]н)',
+  'при[её]м откликов (?:закрыт|заверш[её]н|приостановлен)',
+  'вакансия закрыта',
+  'es werden keine bewerbungen mehr angenommen',
+  'les candidatures ne sont plus acceptées',
+  'ya no se aceptan solicitudes',
+].join('|'), 'i');
+
+/** The closed badge, whatever the language. */
+const CLOSED_MARKERS = '.closed-job, .topcard__flavor--closed, .job-details-jobs-unified-top-card__closed-badge';
+
 interface SignedInTopCard {
   title?: string;
   company?: string;
@@ -162,10 +181,7 @@ export class LinkedInParser extends BaseParser {
       normalizeWorkplace(description || "");
     const salary = this.salary(doc, card?.pills ?? []);
 
-    const text = doc.body.textContent?.toLowerCase() || "";
-    if (text.includes("no longer accepting applications") ||
-        text.includes("job is closed") ||
-        text.includes("вакансия закрыта")) {
+    if (doc.querySelector(CLOSED_MARKERS) || CLOSED_TEXT.test(doc.body.textContent || "")) {
       is_closed = true;
     }
 

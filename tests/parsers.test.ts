@@ -98,6 +98,15 @@ describe('Saved HTML parser contracts', () => {
     expect(paid).toMatchObject({ workplace_type: 'remote', salary_min: 120000, salary_max: 150000, salary_currency: 'USD', salary_period: 'year' });
   });
 
+  it('LinkedIn: a closed vacancy in the language of its country, and by its badge', async () => {
+    const page = (body: string) => `<html lang="de"><body><h2 class="top-card-layout__title">Go Dev</h2>${body}</body></html>`;
+    const url = 'https://www.linkedin.com/jobs/view/4460516197/';
+    const german = await registry.parse(url, page('<figure><figcaption>Es werden keine Bewerbungen mehr angenommen</figcaption></figure>'));
+    expect(german.is_closed).toBe(true);
+    expect((await registry.parse(url, page('<span class="topcard__flavor--closed">Geschlossen</span>'))).is_closed).toBe(true);
+    expect((await registry.parse(url, page('<figcaption>Mehr als 200 Bewerbungen</figcaption>'))).is_closed).toBe(false);
+  });
+
   it('LinkedIn: the signed-in job view of late 2026, with hashed class names', async () => {
     // A real page the extension sends; it states the pay and the workplace type only in the top card's pills
     const data = await parseFixture('linkedin-3.html', 'https://www.linkedin.com/jobs/view/4427208876/');
