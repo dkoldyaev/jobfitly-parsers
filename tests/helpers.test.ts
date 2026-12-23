@@ -85,6 +85,37 @@ describe('helpers', () => {
     });
   });
 
+  it('parseSalaryString reads short forms, thousands separators and the page\'s language', () => {
+    // LinkedIn's signed-in job view abbreviates, its guest page spells the figures out
+    expect(parseSalaryString('60K EUR/yr - 145K EUR/yr')).toEqual({
+      salary_min: 60000, salary_max: 145000, salary_currency: 'EUR', salary_period: 'year',
+    });
+    expect(parseSalaryString('€60,000.00/yr - €145,000.00/yr')).toEqual({
+      salary_min: 60000, salary_max: 145000, salary_currency: 'EUR', salary_period: 'year',
+    });
+    // The same page served in German: "hr" ends "Jahr" but never means an hourly rate there
+    expect(parseSalaryString('60.000,00 €–145.000,00 €/Jahr')).toEqual({
+      salary_min: 60000, salary_max: 145000, salary_currency: 'EUR', salary_period: 'year',
+    });
+    expect(parseSalaryString('$90.00-$155.00/hr')).toEqual({
+      salary_min: 90, salary_max: 155, salary_currency: 'USD', salary_period: 'hour',
+    });
+    expect(parseSalaryString("CHF 120'000 - 140'000")).toEqual({ salary_min: 120000, salary_max: 140000 });
+    expect(parseSalaryString('от 150 тыс. руб.')).toEqual({ salary_min: 150000, salary_currency: 'RUB', salary_period: 'month' });
+    // A figure that is no rate: a Swedish krona amount is not thousands of kronor
+    expect(parseSalaryString('100 000 kr')).toEqual({ salary_min: 100000, salary_max: 100000 });
+  });
+
+  it('normalizePeriod reads per-period abbreviations only as words of their own', () => {
+    expect(normalizePeriod('/yr')).toBe('year');
+    expect(normalizePeriod('$90 per hr')).toBe('hour');
+    expect(normalizePeriod('40 hrs')).toBe('hour');
+    expect(normalizePeriod('Jahr')).toBe('year');
+    expect(normalizePeriod('Monat')).toBe('month');
+    expect(normalizePeriod('за смену')).toBe('day');
+    expect(normalizePeriod('Vollzeit')).toBeNull();
+  });
+
   it('normalizeWorkplace should detect remote, hybrid, on-site', () => {
     expect(normalizeWorkplace('Удаленная работа')).toBe('remote');
     expect(normalizeWorkplace('Гибридный формат')).toBe('hybrid');

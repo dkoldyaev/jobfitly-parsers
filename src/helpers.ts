@@ -82,14 +82,22 @@ export function normalizeCurrency(curr: string | null | undefined): string | nul
   return curr.trim();
 }
 
+/** Per-period abbreviations sites write next to a rate: LinkedIn's `€60,000.00/yr`, `$90/hr`, `£5,000/mo`. */
+const PERIOD_ABBREVIATIONS: Record<string, string> = { yr: "year", hr: "hour", mo: "month", wk: "week" };
+/** Only as a word of its own: `hr` also ends the German `Jahr`, and `mo` starts `Monat`. */
+const PERIOD_ABBREVIATION = /(?:^|[\s\/(.,-])(yr|hr|mo|wk)s?(?![a-z])/;
+
 export function normalizePeriod(periodStr: string | null | undefined): string | null {
   if (!periodStr) return null;
   const p = periodStr.trim().toLowerCase();
-  if (['hour', 'час', 'hr'].some(k => p.includes(k))) return "hour";
-  if (['day', 'смен', 'день', 'shift'].some(k => p.includes(k))) return "day";
-  if (['week', 'недел'].some(k => p.includes(k))) return "week";
-  if (['month', 'месяц', 'мес'].some(k => p.includes(k))) return "month";
-  if (['year', 'год', 'annual'].some(k => p.includes(k))) return "year";
+  const abbreviation = p.match(PERIOD_ABBREVIATION);
+  if (abbreviation) return PERIOD_ABBREVIATIONS[abbreviation[1]];
+  // A page comes in the language the site picked, which for LinkedIn follows the reader's country
+  if (['hour', 'час', 'stunde', 'heure', 'hora'].some(k => p.includes(k))) return "hour";
+  if (['day', 'смен', 'день', 'shift', 'tag', 'jour', 'día'].some(k => p.includes(k))) return "day";
+  if (['week', 'недел', 'woche', 'semaine', 'semana'].some(k => p.includes(k))) return "week";
+  if (['month', 'месяц', 'мес', 'monat', 'mois'].some(k => p.includes(k))) return "month";
+  if (['year', 'год', 'annual', 'annum', 'jahr', 'année', 'anual', 'año'].some(k => p.includes(k))) return "year";
   return null;
 }
 
@@ -139,7 +147,34 @@ export function parseJsonLdSalary(data: any): { salary_min?: number; salary_max?
   return result;
 }
 
-const toFloat = (s: string) => parseFloat(s.replace(/[\s]/g, '').replace(',', '.'));
+/** Short forms of a figure: LinkedIn's `60K EUR/yr`, `1.5M`, Russian `150 тыс.`. */
+const MULTIPLIER = String.raw`k|m|тыс\.?|млн\.?`;
+
+/**
+ * A figure as job boards write it, in either convention: `1 234`, `150000`, `60,000.00` (LinkedIn, Indeed),
+ * `1.234,56` (European boards), `60K` (LinkedIn's own job view). The last separator is the decimal point
+ * unless three digits follow it, which makes it a thousands separator.
+ */
+export function parseAmount(value: string): number {
+  const text = value.replace(/[\s\u00a0\u202f'\u2019]/g, '').toLowerCase();
+  const short = text.match(new RegExp(String.raw`(${MULTIPLIER})$`));
+  const scale = short ? (short[1].startsWith('k') || short[1].startsWith('т') ? 1000 : 1000000) : 1;
+  const digits = short ? text.slice(0, short.index) : text;
+  const lastSeparator = Math.max(digits.lastIndexOf(','), digits.lastIndexOf('.'));
+  if (lastSeparator === -1) return parseFloat(digits) * scale;
+  const fraction = digits.slice(lastSeparator + 1);
+  if (/^\d{3}$/.test(fraction)) return parseFloat(digits.replace(/[.,]/g, '')) * scale;
+  return parseFloat(digits.slice(0, lastSeparator).replace(/[.,]/g, '') + '.' + fraction) * scale;
+}
+
+/** A figure with its thousands separators or its short form: `60,000.00`, `261 900`, Swiss `120'000`, `60K`. */
+const AMOUNT = String.raw`(?:\d[\d\s\u00a0.,'\u2019]*\d|\d)(?:\s*(?:${MULTIPLIER})(?![a-zа-яё0-9]))?`;
+/** What may sit between the two ends of a range: the currency and the period of the first figure. */
+const AMOUNT_SUFFIX = String.raw`(?:\s*(?:₽|руб\.?|usd|\$|eur|€|gbp|£))?(?:\s*\/\s*[a-zа-я.]{2,8})?`;
+const RANGE = new RegExp(
+  String.raw`(?:от\s+)?(?:\$|€|£|₽)?\s*(${AMOUNT})${AMOUNT_SUFFIX}\s*(?:—|-|–|до|to)\s*(?:до\s+)?(?:\$|€|£|₽)?\s*(${AMOUNT})`,
+  'i'
+);
 
 export function parseSalaryString(text: string | null | undefined): { salary_min?: number; salary_max?: number; salary_currency?: string; salary_period?: string } {
   const result: { salary_min?: number; salary_max?: number; salary_currency?: string; salary_period?: string } = {};
@@ -156,32 +191,33 @@ export function parseSalaryString(text: string | null | undefined): { salary_min
   if (period) result.salary_period = period;
   else if (result.salary_currency === "RUB") result.salary_period = "month";
 
-  const rangeMatch = raw.match(/(?:от\s+)?(?:\$|€|£|₽)?\s*([\d\s]+(?:[.,]\d+)?)\s*(?:₽|руб|usd|\$|eur|€|gbp|£)?\s*(?:—|-|–|до)\s*(?:до\s+)?(?:\$|€|£|₽)?\s*([\d\s]+(?:[.,]\d+)?)/i);
+  const rangeMatch = raw.match(RANGE);
   if (rangeMatch) {
-    const sMin = toFloat(rangeMatch[1]);
-    const sMax = toFloat(rangeMatch[2]);
+    const sMin = parseAmount(rangeMatch[1]);
+    const sMax = parseAmount(rangeMatch[2]);
     if (!isNaN(sMin)) result.salary_min = sMin;
     if (!isNaN(sMax)) result.salary_max = sMax;
     return result;
   }
 
-  const minMatch = raw.match(/от\s+([\d\s]+(?:[.,]\d+)?)/i);
+  const minMatch = raw.match(new RegExp(String.raw`от\s+(${AMOUNT})`, 'i'));
   if (minMatch) {
-    const val = toFloat(minMatch[1]);
+    const val = parseAmount(minMatch[1]);
     if (!isNaN(val)) result.salary_min = val;
     return result;
   }
 
-  const maxMatch = raw.match(/до\s+([\d\s]+(?:[.,]\d+)?)/i);
+  const maxMatch = raw.match(new RegExp(String.raw`до\s+(${AMOUNT})`, 'i'));
   if (maxMatch) {
-    const val = toFloat(maxMatch[1]);
+    const val = parseAmount(maxMatch[1]);
     if (!isNaN(val)) result.salary_max = val;
     return result;
   }
 
-  const numMatch = raw.match(/([\d\s]{3,}(?:[.,]\d+)?)/);
-  if (numMatch) {
-    const val = toFloat(numMatch[1]);
+  // A lone figure is a rate only when it is long enough to be one, or carries a currency ("$90/hr")
+  const numMatch = raw.match(new RegExp(`(${AMOUNT})`, 'i'));
+  if (numMatch && (numMatch[1].length >= 3 || result.salary_currency !== undefined)) {
+    const val = parseAmount(numMatch[1]);
     if (!isNaN(val)) {
       result.salary_min = val;
       result.salary_max = val;
