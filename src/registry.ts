@@ -1,6 +1,6 @@
 import { BaseParser } from './BaseParser';
 import { VacancyData } from './types';
-import { cleanText, findJsonLd, parseJsonLdSalary } from './helpers';
+import { cleanText, findJsonLd, normalizeWorkplace, parseJsonLdSalary } from './helpers';
 import { createDocument } from './dom';
 
 const text = (value: unknown): string | undefined =>
@@ -21,6 +21,8 @@ export function fillFromJobPosting(data: VacancyData, html: string): VacancyData
     const salary = parseJsonLdSalary(posting);
     if (salary.salary_min !== undefined || salary.salary_max !== undefined) Object.assign(filled, salary);
   }
+  // schema.org states remote work as jobLocationType: TELECOMMUTE; some boards put a word in workplaceType
+  filled.workplace_type ??= normalizeWorkplace(posting.jobLocationType ?? posting.workplaceType) ?? undefined;
   if (!filled.location) {
     const place = [].concat(posting.jobLocation ?? [])[0] as any;
     const address = place?.address;

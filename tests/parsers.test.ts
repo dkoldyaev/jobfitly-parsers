@@ -18,6 +18,7 @@ const sources = [
   { prefix: 'upwork-', source: 'Upwork', url: 'https://www.upwork.com/jobs/~022104418223352040840/' },
   { prefix: 'superjob-', source: 'SuperJob', url: 'https://superjob.ru/vakansii/job-52236624.html' },
   { prefix: 'indeed-', source: 'Indeed', url: 'https://de.indeed.com/viewjob?jk=baeede3fdb6f9f89' },
+  { prefix: 'linkedin-', source: 'LinkedIn', url: 'https://www.linkedin.com/jobs/view/4427208876/' },
 ];
 
 // Pages a parser reads only partly, with the reason; the test flips when a parser learns them
@@ -55,9 +56,10 @@ describe('Saved HTML parser contracts', () => {
       hiringOrganization: { '@type': 'Organization', name: 'Acme Robotics' },
       jobLocation: { '@type': 'Place', address: { addressLocality: 'Berlin', addressCountry: { '@type': 'Country', name: 'Germany' } } },
       baseSalary: { '@type': 'MonetaryAmount', currency: 'EUR', value: { '@type': 'QuantitativeValue', minValue: 70000, maxValue: 90000, unitText: 'YEAR' } },
+      jobLocationType: 'TELECOMMUTE',
     })}</script></head><body><h1>Backend Engineer</h1></body></html>`;
     const data = await registry.parse('https://careers.example.com/jobs/42', html);
-    expect(data).toMatchObject({ company: 'Acme Robotics', location: 'Berlin, Germany', city: 'Berlin', country: 'Germany', salary_min: 70000, salary_max: 90000, salary_currency: 'EUR' });
+    expect(data).toMatchObject({ company: 'Acme Robotics', location: 'Berlin, Germany', city: 'Berlin', country: 'Germany', salary_min: 70000, salary_max: 90000, salary_currency: 'EUR', workplace_type: 'remote' });
   });
 
   it('LinkedIn: self-contained HTML contract', async () => {
@@ -65,6 +67,65 @@ describe('Saved HTML parser contracts', () => {
     expect(data.source).toBe('LinkedIn');
     expect(data.title).toBe('Python Engineer');
     expect(data.company).toBe('Test Corp');
+  });
+
+  it('LinkedIn: the pay range from the compensation block, which replaced the page\'s JSON-LD', async () => {
+    const guest = await parseFixture('linkedin-1.html', 'https://www.linkedin.com/jobs/view/4427208876/');
+    expect(guest).toMatchObject({ company: 'Ashby', salary_min: 60000, salary_max: 145000, salary_currency: 'EUR', salary_period: 'year' });
+
+    // An hourly rate in the title, no compensation block: the range stays unknown rather than guessed
+    const hourly = await parseFixture('linkedin-2.html', 'https://www.linkedin.com/jobs/view/4498336310/');
+    expect(hourly.salary_min).toBeUndefined();
+    expect(hourly.workplace_type).toBe('remote');
+  });
+
+  it('LinkedIn: the workplace type the page states wins over the words in the description', async () => {
+    const html = (top: string, body = '') => `<html><body><h1 class="job-details-jobs-unified-top-card__job-title">Backend Engineer</h1>${top}<div id="job-details">${body}</div></body></html>`;
+    const onSite = await registry.parse('https://www.linkedin.com/jobs/view/4460516197/',
+      html('<div class="job-details-fit-level-preferences"><button><span>On-site</span></button><button><span>Full-time</span></button></div>',
+        'We are a remote-friendly company, but this role works from the Berlin office.'));
+    expect(onSite.workplace_type).toBe('on-site');
+
+    const hybrid = await registry.parse('https://www.linkedin.com/jobs/view/4460516197/',
+      html('<span class="job-details-jobs-unified-top-card__workplace-type">Hybrid</span>'));
+    expect(hybrid.workplace_type).toBe('hybrid');
+
+    // Pay pills sit next to the workplace ones: only the figure with a currency is a salary
+    const paid = await registry.parse('https://www.linkedin.com/jobs/view/4460516197/',
+      html('<div><span class="job-details-preferences-and-skills__pill">Remote</span>'
+        + '<span class="job-details-preferences-and-skills__pill">$120,000/yr - $150,000/yr</span>'
+        + '<span class="job-details-preferences-and-skills__pill">Mid-Senior level</span></div>'));
+    expect(paid).toMatchObject({ workplace_type: 'remote', salary_min: 120000, salary_max: 150000, salary_currency: 'USD', salary_period: 'year' });
+  });
+
+  it('LinkedIn: the signed-in job view of late 2026, with hashed class names', async () => {
+    // A real page the extension sends; it states the pay and the workplace type only in the top card's pills
+    const data = await parseFixture('linkedin-3.html', 'https://www.linkedin.com/jobs/view/4427208876/');
+    expect(data).toMatchObject({
+      title: 'Design Engineer - EU', company: 'Ashby', company_url: 'https://www.linkedin.com/company/ashbyhq',
+      location: 'Berlin, Berlin, Germany', workplace_type: 'remote',
+      salary_min: 60000, salary_max: 145000, salary_currency: 'EUR', salary_period: 'year',
+    });
+    expect(data.description).toContain('Design Engineer');
+
+    // The pill wins over a word in the description: the same page, hybrid by its pill
+    const html = fs.readFileSync(path.join(fixturesDir, 'linkedin-3.html'), 'utf8').replace(/>Remote</, '>Hybrid<');
+    expect((await registry.parse('https://www.linkedin.com/jobs/view/4427208876/', html)).workplace_type).toBe('hybrid');
+  });
+
+  it('LinkedIn: the signed-in job view states pay and workplace type in short-form pills', async () => {
+    // What the job view shows under the title, as the page's own HTML has it (the extension sends this one)
+    const pills = `<div class="job-details-fit-level-preferences">
+      <button type="button"><strong>60K EUR/yr - 145K EUR/yr</strong></button>
+      <button type="button"><svg></svg><strong>Remote</strong></button>
+      <button type="button"><svg></svg><strong>Full-time</strong></button>
+    </div>`;
+    const data = await registry.parse('https://www.linkedin.com/jobs/view/4427208876/',
+      `<html><body><h1 class="job-details-jobs-unified-top-card__job-title">Design Engineer - EU</h1>${pills}`
+      + '<div id="job-details">We are hiring a design engineer.</div></body></html>');
+    expect(data).toMatchObject({
+      workplace_type: 'remote', salary_min: 60000, salary_max: 145000, salary_currency: 'EUR', salary_period: 'year',
+    });
   });
 
   it('Indeed: salary from JSON-LD', async () => {
