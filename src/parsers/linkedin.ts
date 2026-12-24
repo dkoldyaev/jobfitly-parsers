@@ -75,8 +75,9 @@ export class LinkedInParser extends BaseParser {
   needs_extension = false;
   domains = ["linkedin.com"];
 
+  /** Job URLs, including the /comm/jobs/view/<id> links of LinkedIn's job alert emails. */
   matches(url: string): boolean {
-    return url.toLowerCase().includes('linkedin.com/jobs');
+    return /linkedin\.com\/(?:comm\/)?jobs/i.test(url);
   }
 
   /**

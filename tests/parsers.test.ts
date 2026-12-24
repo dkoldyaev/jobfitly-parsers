@@ -164,6 +164,8 @@ describe('Saved HTML parser contracts', () => {
       ['https://ge.linkedin.com/jobs/view/senior-flutter-engineer-tmt-at-idt-corporation-4500441599?#', '4500441599'],
       ['https://www.linkedin.com/jobs/view/4494819473/?trackingId=abc', '4494819473'],
       ['https://www.linkedin.com/jobs/view/4494819473', '4494819473'],
+      // Job alert emails link through /comm/ with tracking and a one-time sign-in token
+      ['https://www.linkedin.com/comm/jobs/view/4504578439/?trackingId=Pplice7enTINJf8AjNmCtw%3D%3D&refId=uiDMGgeZaC6bi%2BpXvNtWjw%3D%3D&trk=eml-email_job_alert_digest_01&otpToken=MzA0MTc1', '4504578439'],
     ];
     for (const [url, jobId] of linkedInSlugs) {
       expect(registry.extractJobId(url)).toBe(jobId);
