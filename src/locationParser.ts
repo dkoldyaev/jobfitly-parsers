@@ -12,6 +12,8 @@ export const COUNTRY_ALIASES: Record<string, string> = {
   "сша": "USA",
   "united states": "USA",
   "us": "USA",
+  "united arab emirates": "UAE",
+  "united kingdom": "UK",
   "украина": "Ukraine",
   "беларусь": "Belarus",
   "казахстан": "Kazakhstan",

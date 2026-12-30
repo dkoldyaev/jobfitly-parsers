@@ -79,6 +79,7 @@ export function normalizeCurrency(curr: string | null | undefined): string | nul
   if (['USD', '$'].includes(c)) return "USD";
   if (['EUR', '€'].includes(c)) return "EUR";
   if (['GBP', '£'].includes(c)) return "GBP";
+  if (c === 'BYR') return "BYN"; // the code before 2016, hh.ru still uses it
   return curr.trim();
 }
 
@@ -186,7 +187,6 @@ export function parseSalaryString(text: string | null | undefined): { salary_min
   else if (['$', 'USD'].some(c => raw.includes(c))) result.salary_currency = "USD";
   else if (['€', 'EUR'].some(c => raw.includes(c))) result.salary_currency = "EUR";
   else if (['£', 'GBP'].some(c => raw.includes(c))) result.salary_currency = "GBP";
-  else if (['₸', 'KZT'].some(c => raw.includes(c))) result.salary_currency = "KZT";
 
   const period = normalizePeriod(raw);
   if (period) result.salary_period = period;

@@ -1,14 +1,15 @@
 import { BaseParser } from '../BaseParser';
 import { VacancyData } from '../types';
-import { cleanText, extractCanonicalUrl, findJsonLd, normalizePeriod, normalizeWorkplace, parseJsonLdSalary, parseSalaryString } from '../helpers';
+import { cleanText, extractCanonicalUrl, findJsonLd, normalizeCurrency, normalizePeriod, normalizeWorkplace } from '../helpers';
 import { normalizeCountry } from '../locationParser';
 import { createDocument } from '../dom';
 
-/** The vacancy in the page's embedded state, or undefined. */
-function embeddedVacancy(doc: Document): any {
+/** The vacancy in the page's embedded state. The state may be of a page opened before this one: then undefined. */
+function embeddedVacancy(doc: Document, job_id?: string): any {
   const state = doc.querySelector<HTMLTemplateElement>('template#HH-Lux-InitialState')?.content.textContent;
   try {
-    return state ? JSON.parse(state).vacancyView?.vacancyFull?.vacancy : undefined;
+    const vacancy = state && JSON.parse(state).vacancyView?.vacancyFull?.vacancy;
+    return vacancy && String(vacancy.vacancyId) === job_id ? vacancy : undefined;
   } catch {
     return undefined;
   }
@@ -26,7 +27,7 @@ export class HhRuParser extends BaseParser {
   }
 
   extractJobId(url: string): string | null {
-    const m = url.match(/hh\.ru\/vacancy\/(\d+)/i);
+    const m = url.match(/\/vacancy\/(\d+)/i);
     return m ? m[1] : null;
   }
 
@@ -50,7 +51,7 @@ export class HhRuParser extends BaseParser {
     const is_closed = /вакансия в архиве/i.test(doc.title) || doc.querySelector('[data-qa="vacancy-title-archived-text"]') !== null;
     doc.querySelector('[data-qa="vacancy-title-archived-text"]')?.remove(); // sits inside the title
 
-    const embedded = embeddedVacancy(doc);
+    const embedded = embeddedVacancy(doc, job_id);
     const descEl = doc.querySelector('[data-qa="vacancy-description"]')
       ?? (typeof embedded?.description === 'string' ? createDocument(embedded.description).body : null);
     // The markup has no line breaks between paragraphs and list items
@@ -64,13 +65,15 @@ export class HhRuParser extends BaseParser {
       ? normalizeCountry(new Intl.DisplayNames(['en'], { type: 'region' }).of(countryCode)!)
       : undefined;
 
-    let salary = parseJsonLdSalary(posting);
-    if (salary.salary_min === undefined && salary.salary_max === undefined) {
-      const shown = text('[data-qa="vacancy-salary"]');
-      salary = parseSalaryString(shown);
-      // "за вахту", "за услугу": not a monthly pay, which is the default for roubles
-      if (shown && /\sза\s/.test(shown) && !normalizePeriod(shown)) delete salary.salary_period;
-    }
+    // `from` and `to` are recalculated per month (per day for a rotation), `perMode*` are the figures on the page.
+    // Rotations and services have no period of ours. Without the state the pay comes from JSON-LD (see the registry).
+    const pay = embedded?.compensation;
+    const salary: VacancyData = pay?.perModeFrom || pay?.perModeTo ? {
+      salary_min: pay.perModeFrom ?? undefined,
+      salary_max: pay.perModeTo ?? undefined,
+      salary_currency: normalizeCurrency(pay.currencyCode) ?? undefined,
+      salary_period: normalizePeriod(pay.mode) ?? undefined,
+    } : {};
 
     return {
       url,
