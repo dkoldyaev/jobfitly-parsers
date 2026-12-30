@@ -11,6 +11,7 @@ const sources = [
   { prefix: 'glassdoor-', source: 'Glassdoor', url: 'https://www.glassdoor.com/job-listing/job.htm?jl=1009581177659' },
   { prefix: 'geekjob-', source: 'GeekJob', url: 'https://geekjob.ru/vacancy/691aef77ce60ad56c3046275' },
   { prefix: 'layboard-', source: 'Layboard', url: 'https://layboard.com/vakansiya/2392607/job' },
+  { prefix: 'hhru-', source: 'hh.ru', url: 'https://ekaterinburg.hh.ru/vacancy/140630375?hhtmFrom=main' },
   { prefix: 'habr-', source: 'Habr Career', url: 'https://career.habr.com/vacancies/1000168669' },
   { prefix: 'avito-', source: 'Avito', url: 'https://www.avito.ru/moskva/vakansii/job_8086146184' },
   { prefix: 'rabotaru-', source: 'Rabota.ru', url: 'https://www.rabota.ru/vacancy/54211993/' },
@@ -144,6 +145,31 @@ describe('Saved HTML parser contracts', () => {
     expect(data.salary_max).toBe(144400);
     expect(data.salary_currency).toBe('EUR');
     expect(data.salary_period).toBe('year');
+  });
+
+  it('hh.ru: one URL for every city subdomain; ad links keep their query', () => {
+    expect(registry.normalizeUrl('https://spb.hh.ru/vacancy/140630375?query=php&hhtmFrom=main')).toBe('https://hh.ru/vacancy/140630375');
+    const ad = 'https://adsrv.hh.ru/click?b=1&place=35';
+    expect(registry.normalizeUrl(ad)).toBe(ad);
+    expect(registry.find('https://nothh.ru/vacancy/1')?.source).not.toBe('hh.ru');
+  });
+
+  it('hh.ru: an archived vacancy that hides its text has it in the embedded state', async () => {
+    const page = (state: string) => `<title>Вакансия Грузчик (вакансия в архиве c 28 мая 2025)</title>
+      <h1 data-qa="vacancy-title">Грузчик<div data-qa="vacancy-title-archived-text">В архиве с 28 мая 2025</div></h1>
+      <template id="HH-Lux-InitialState">${state}</template>`;
+    const state = { vacancyView: { vacancyFull: { vacancy: { description: '<p>Обязанности:</p> <ul><li>Погрузка &amp; разгрузка</li></ul>', area: { name: 'Челябинск', countryIsoCode: 'RU' } } } } };
+    const escaped = JSON.stringify(state).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&#34;');
+    const data = await registry.parse('https://hh.ru/vacancy/120000000', page(escaped));
+    expect(data).toMatchObject({ title: 'Грузчик', is_closed: true, city: 'Челябинск', country: 'Russia' });
+    expect(data.description).toMatch(/^Обязанности:\n+Погрузка & разгрузка$/);
+    expect((await registry.parse('https://hh.ru/vacancy/120000000', page('{broken'))).title).toBe('Грузчик');
+  });
+
+  it('hh.ru: pay for a rotation or a service is not monthly', async () => {
+    const parse = (shown: string) => registry.parse('https://hh.ru/vacancy/1', `<div data-qa="vacancy-salary">${shown}</div>`);
+    expect((await parse('188 000 ₽ за вахту на руки')).salary_period).toBeUndefined();
+    expect(await parse('от 500 000 до 1 500 000 ₸ за месяц')).toMatchObject({ salary_min: 500000, salary_max: 1500000, salary_currency: 'KZT', salary_period: 'month' });
   });
 
   it('Upwork: the budget is the hourly range, not the client\'s spending or the weekly hours', async () => {

@@ -186,6 +186,7 @@ export function parseSalaryString(text: string | null | undefined): { salary_min
   else if (['$', 'USD'].some(c => raw.includes(c))) result.salary_currency = "USD";
   else if (['€', 'EUR'].some(c => raw.includes(c))) result.salary_currency = "EUR";
   else if (['£', 'GBP'].some(c => raw.includes(c))) result.salary_currency = "GBP";
+  else if (['₸', 'KZT'].some(c => raw.includes(c))) result.salary_currency = "KZT";
 
   const period = normalizePeriod(raw);
   if (period) result.salary_period = period;
@@ -230,7 +231,7 @@ export function parseSalaryString(text: string | null | undefined): { salary_min
 
 export function normalizeWorkplace(text: string | null | undefined): string | null {
   if (!text) return null;
-  const t = text.toLowerCase();
+  const t = text.toLowerCase().replace(/ё/g, 'е');
   if (['remote', 'удален', 'дистанцион', 'telecommute', 'wfh', 'worldwide'].some(k => t.includes(k))) return "remote";
   if (['hybrid', 'гибрид'].some(k => t.includes(k))) return "hybrid";
   if (['on-site', 'onsite', 'on site', 'в офисе', 'очно', 'на месте'].some(k => t.includes(k))) return "on-site";
