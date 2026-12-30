@@ -79,6 +79,7 @@ export function normalizeCurrency(curr: string | null | undefined): string | nul
   if (['USD', '$'].includes(c)) return "USD";
   if (['EUR', '€'].includes(c)) return "EUR";
   if (['GBP', '£'].includes(c)) return "GBP";
+  if (c === 'BYR') return "BYN"; // the code before 2016, hh.ru still uses it
   return curr.trim();
 }
 
@@ -230,7 +231,7 @@ export function parseSalaryString(text: string | null | undefined): { salary_min
 
 export function normalizeWorkplace(text: string | null | undefined): string | null {
   if (!text) return null;
-  const t = text.toLowerCase();
+  const t = text.toLowerCase().replace(/ё/g, 'е');
   if (['remote', 'удален', 'дистанцион', 'telecommute', 'wfh', 'worldwide'].some(k => t.includes(k))) return "remote";
   if (['hybrid', 'гибрид'].some(k => t.includes(k))) return "hybrid";
   if (['on-site', 'onsite', 'on site', 'в офисе', 'очно', 'на месте'].some(k => t.includes(k))) return "on-site";

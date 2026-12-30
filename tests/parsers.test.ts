@@ -11,6 +11,7 @@ const sources = [
   { prefix: 'glassdoor-', source: 'Glassdoor', url: 'https://www.glassdoor.com/job-listing/job.htm?jl=1009581177659' },
   { prefix: 'geekjob-', source: 'GeekJob', url: 'https://geekjob.ru/vacancy/691aef77ce60ad56c3046275' },
   { prefix: 'layboard-', source: 'Layboard', url: 'https://layboard.com/vakansiya/2392607/job' },
+  { prefix: 'hhru-', source: 'hh.ru', url: 'https://ekaterinburg.hh.ru/vacancy/140630375?hhtmFrom=main' },
   { prefix: 'habr-', source: 'Habr Career', url: 'https://career.habr.com/vacancies/1000168669' },
   { prefix: 'avito-', source: 'Avito', url: 'https://www.avito.ru/moskva/vakansii/job_8086146184' },
   { prefix: 'rabotaru-', source: 'Rabota.ru', url: 'https://www.rabota.ru/vacancy/54211993/' },
@@ -144,6 +145,51 @@ describe('Saved HTML parser contracts', () => {
     expect(data.salary_max).toBe(144400);
     expect(data.salary_currency).toBe('EUR');
     expect(data.salary_period).toBe('year');
+  });
+
+  it('hh.ru: one URL for every city subdomain; ad links keep their query', () => {
+    expect(registry.normalizeUrl('https://spb.hh.ru/vacancy/140630375?query=php&hhtmFrom=main')).toBe('https://hh.ru/vacancy/140630375');
+    const ad = 'https://adsrv.hh.ru/click?b=1&place=35';
+    expect(registry.normalizeUrl(ad)).toBe(ad);
+    // The page behind an ad link names its vacancy, which may live on a sister domain
+    expect(registry.normalizeUrl(ad, '<link rel="canonical" href="https://astana.hh.kz/vacancy/134966766">')).toBe('https://hh.ru/vacancy/134966766');
+    expect(registry.find('https://nothh.ru/vacancy/1')?.source).not.toBe('hh.ru');
+  });
+
+  // The anonymized pages have no embedded state (it holds the reader's account): these tests build it
+  const hhPage = (vacancy: object, body = '') => {
+    const state = JSON.stringify({ vacancyView: { vacancyFull: { vacancy } } });
+    return `${body}<template id="HH-Lux-InitialState">${state.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&#34;')}</template>`;
+  };
+  const hhUrl = 'https://hh.ru/vacancy/120000000';
+
+  it('hh.ru: an archived vacancy that hides its text has it in the embedded state', async () => {
+    const body = `<title>Вакансия Грузчик (вакансия в архиве c 28 мая 2025)</title>
+      <h1 data-qa="vacancy-title">Грузчик<div data-qa="vacancy-title-archived-text">В архиве с 28 мая 2025</div></h1>`;
+    const vacancy = { vacancyId: 120000000, description: '<p>Обязанности:</p> <ul><li>Погрузка &amp; разгрузка</li></ul>', area: { name: 'Челябинск', countryIsoCode: 'RU' } };
+    const data = await registry.parse(hhUrl, hhPage(vacancy, body));
+    expect(data).toMatchObject({ title: 'Грузчик', is_closed: true, city: 'Челябинск', country: 'Russia' });
+    expect(data.description).toMatch(/^Обязанности:\n+Погрузка & разгрузка$/);
+
+    // The state of another vacancy, left from the page before, and a broken one are not used
+    expect((await registry.parse(hhUrl, hhPage({ ...vacancy, vacancyId: 1 }, body))).description).toBeUndefined();
+    expect((await registry.parse(hhUrl, `${body}<template id="HH-Lux-InitialState">{broken</template>`)).title).toBe('Грузчик');
+  });
+
+  it('hh.ru: the pay is the figure on the page with its own period and currency', async () => {
+    const pay = async (compensation: object) => {
+      const { salary_min, salary_max, salary_currency, salary_period } = await registry.parse(hhUrl, hhPage({ vacancyId: 120000000, compensation }));
+      return [salary_min, salary_max, salary_currency, salary_period];
+    };
+    expect(await pay({ from: 63000, to: 68400, perModeFrom: 350, perModeTo: 380, currencyCode: 'RUR', mode: 'HOUR' })).toEqual([350, 380, 'RUB', 'hour']);
+    expect(await pay({ from: 6266, to: 6266, perModeFrom: 188000, perModeTo: 188000, currencyCode: 'RUR', mode: 'FLY_IN_FLY_OUT' })).toEqual([188000, 188000, 'RUB', undefined]);
+    expect(await pay({ from: 1500, perModeFrom: 1500, currencyCode: 'BYR', mode: 'MONTH' })).toEqual([1500, undefined, 'BYN', 'month']);
+    expect(await pay({ noCompensation: true })).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('hh.ru: countries are named as in the other parsers', async () => {
+    const country = async (countryIsoCode: string) => (await registry.parse(hhUrl, hhPage({ vacancyId: 120000000, area: { name: 'X', countryIsoCode } }))).country;
+    expect([await country('AE'), await country('GB'), await country('US')]).toEqual(['UAE', 'UK', 'USA']);
   });
 
   it('Upwork: the budget is the hourly range, not the client\'s spending or the weekly hours', async () => {

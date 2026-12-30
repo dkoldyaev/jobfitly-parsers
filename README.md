@@ -12,6 +12,7 @@ salary, description and more. They run in Node.js and in the browser, so the sam
 | Indeed | indeed.com and its country sites (.co.uk, .de, .fr, .ca, .es, .it, .nl, .ch, .at, .be, .pl, .com.au, .co.in, .co.jp, .ie) |
 | Glassdoor | glassdoor.com |
 | Upwork | upwork.com |
+| hh.ru | hh.ru |
 | Habr Career | career.habr.com |
 | Avito | avito.ru |
 | Rabota.ru | rabota.ru |
